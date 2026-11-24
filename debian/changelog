@@ -1,0 +1,13 @@
+atf-modalix (3.0.1) unstable; urgency=medium
+
+  * Bump version to 3.0.1.
+
+ -- Abhimanyu G <abhimanyu.g@sima.ai>  Mon, 09 Nov 2026 13:07:07 +0530
+
+atf-modalix (2.2.0) unstable; urgency=medium
+
+  * Initial Debian packaging for SiMa.ai modalix builds.
+  * Convert build from simaai.shell to simaai.makedeb.
+  * Single binary atf-modalix shipping bl1/bl2/bl31.bin at /boot/.
+
+ -- SiMa.ai Build Team <build@sima.ai>  Thu, 28 May 2026 00:00:00 +0000

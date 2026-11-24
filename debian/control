@@ -1,0 +1,36 @@
+Source: atf-modalix
+Section: embedded
+Priority: optional
+Maintainer: SiMa.ai Technologies, Inc. <build@sima.ai>
+Build-Depends:
+# Host deps
+ debhelper-compat (= 13),
+ bison,
+ flex,
+ libssl-dev,
+ libgnutls28-dev,
+ git,
+ ca-certificates,
+# Target deps
+ optee-os-modalix,
+ u-boot-modalix,
+Standards-Version: 4.6.2
+Homepage: https://sima.ai
+Rules-Requires-Root: no
+
+Package: atf-modalix
+Architecture: arm64
+Multi-Arch: foreign
+Depends:
+ ${misc:Depends},
+Description: ARM Trusted Firmware-A for SiMa.ai modalix
+ Bootloader stages bl1.bin, bl2.bin, bl31.bin plus a TBBR-signed
+ fip.bin built from ARM Trusted Firmware-A for the SiMa.ai modalix
+ platform. Shipped at /boot/. Built with the aarch64-linux-gnu cross
+ toolchain and SPD=opteed (the OP-TEE secure-payload dispatcher) so it
+ interoperates with the optee-os-modalix .deb at runtime. The FIP packs
+ OP-TEE (BL32) and U-Boot (BL33) and is authenticated by a mbedTLS-based
+ chain of trust. One build serves every flavour: on a secure boot
+ (tRoot's OCM secure_boot flag set) the chain is anchored at the ROTPK
+ tRoot injects and OP-TEE is loaded; on a non-secure boot the same FIP
+ is checked without the anchor and BL2 skips OP-TEE.

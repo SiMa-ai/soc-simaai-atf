@@ -1,0 +1,77 @@
+#!/usr/bin/make -f
+
+# --- Toolchain quirks (unchanged from the plain bl1/bl2/bl31 build) --------
+# ATF's own Makefile is strict about warnings; -Wno-error downgrades the
+# non-actionable ones for our toolchain. LDFLAGS is cleared because ATF
+# links via ld.bfd directly and rejects the -Wl,X gcc-frontend syntax in
+# dpkg-buildflags' default LDFLAGS.
+override CFLAGS   = -Wno-error
+override KCFLAGS  = -Wno-error
+override CPPFLAGS = -Wno-error
+override LDFLAGS  =
+export CFLAGS
+export KCFLAGS
+export CPPFLAGS
+export LDFLAGS
+
+SYSROOT ?= /
+# --- Secure-boot inputs (ported from trusted-firmware-a_%.bbappend) --------
+# BL32/BL33 come from sibling packages pulled in via Build-Depends, the same
+# role DEPLOY_DIR_IMAGE + do_compile[depends] played in the Yocto build.
+#
+# BL32 = OP-TEE, 3-part v2 images from optee-os-modalix. tee-pageable_v2.bin
+#        is empty (sima OP-TEE is non-paged); fiptool packs it as an empty part.
+# BL33 = U-Boot, plaintext, signed via the FIP cert chain rather than encrypted.
+#        The one u-boot-modalix build serves every flavour.
+BL32_BIN    = $(SYSROOT)/boot/tee-header_v2.bin
+BL32_EXTRA1 = $(SYSROOT)/boot/tee-pager_v2.bin
+BL32_EXTRA2 = $(SYSROOT)/boot/tee-pageable_v2.bin
+BL33_BIN    = $(SYSROOT)/boot/u-boot.bin
+
+# Temporary PoC ROT key (ECDSA-P384). REPLACE with the HSM-held key before
+# production. Its public-key SHA-256 is the ROTPK anchor tRoot injects into OCM;
+# the troot build derives that same hash from this key, so replacing this file
+# is sufficient. rot_key.pem is secp384r1 -> KEY_SIZE MUST be 384 (TF-A defaults
+# to 256, which can't verify the P-384 chain and fails on the first cert).
+ROT_KEY ?= $(CURDIR)/debian/rot_key.pem
+
+# TF-A 2.10 requires mbed TLS 3.4.1 exactly (docs/getting_started/
+# prerequisites.rst); pin the SHA rather than a branch. mbedTLS is compiled
+# from source into BL1/BL2 for TRUSTED_BOARD_BOOT, so a system libmbedtls-dev
+# will not do -- the tree must live at MBEDTLS_DIR (relative to the source root).
+MBEDTLS_REPO = https://github.com/Mbed-TLS/mbedtls.git
+MBEDTLS_SHA  = 72718dd87e087215ce9155a826ee5a66cfbe9631
+
+TFA_MAKE = $(MAKE) PLAT=modalix SPD=opteed ARCH=aarch64 \
+	CROSS_COMPILE=aarch64-linux-gnu- V=1 \
+	TRUSTED_BOARD_BOOT=1 GENERATE_COT=1 \
+	MBEDTLS_DIR=mbedtls \
+	KEY_ALG=ecdsa KEY_SIZE=384 HASH_ALG=sha256 \
+	ROT_KEY=$(ROT_KEY) \
+	BL32=$(BL32_BIN) BL32_EXTRA1=$(BL32_EXTRA1) BL32_EXTRA2=$(BL32_EXTRA2) \
+	BL33=$(BL33_BIN)
+
+%:
+	dh $@
+
+override_dh_auto_configure:
+
+# Vendor the pinned mbed TLS tree if it is not already present. A full clone
+# (not shallow) is required so the pinned SHA is reachable.
+mbedtls/README.md:
+	git clone $(MBEDTLS_REPO) mbedtls
+	git -C mbedtls checkout --detach $(MBEDTLS_SHA)
+
+override_dh_auto_build: mbedtls/README.md
+	$(TFA_MAKE) bl1 bl2 bl31 fip
+
+override_dh_auto_install:
+	install -d debian/atf-modalix/boot
+	install -m 0755 build/modalix/release/bl1.bin  debian/atf-modalix/boot/
+	install -m 0755 build/modalix/release/bl2.bin  debian/atf-modalix/boot/
+	install -m 0755 build/modalix/release/bl31.bin debian/atf-modalix/boot/
+	install -m 0644 build/modalix/release/fip.bin  debian/atf-modalix/boot/
+
+override_dh_strip:
+
+override_dh_shlibdeps:

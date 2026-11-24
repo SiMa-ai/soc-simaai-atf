@@ -1,0 +1,20 @@
+// SPDX-License-Identifier: GPL-2.0+
+/*
+ * Copyright (c) 2025 SiMa ai
+ */
+
+#include <simaai_ddr_utils.h>
+
+ddrc_settings_t ddrc_settings_simaai_vdk = {
+	.ddrc_mask = 0x0,
+	.type = PHY_DDR_3200_X8_2R_16Gb,
+	.chip_settings = { },
+};
+
+const boardinfo_t boardinfo_modalix_vdk = {
+	.name = "SiMa.ai Modalix VDK virtual board",
+	.id = MODALIX_VDK,
+	.ddr = &ddrc_settings_simaai_vdk,
+	.ubootdtb = "simaai-modalix-vdk",
+	.linuxdtb = "modalix-vdk.dtb",
+};
